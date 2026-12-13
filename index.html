@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Exam Paper Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- PDF.js for client-side PDF text extraction -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        coral: {
+                            DEFAULT: '#F16552',
+                            hover: '#e05340',
+                            light: '#fef2f0'
+                        },
+                        bgSoft: '#FAFAFA'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Clean Print Styles for Exam Paper */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #examPaperContainer {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .page-break-before {
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+<body class="bg-bgSoft min-h-screen font-sans text-slate-800 flex flex-col items-center py-8 px-4 sm:py-14">
+
+    <!-- Main Centered Input Card (Matches Reference Aesthetic) -->
+    <main class="no-print w-full max-w-[460px] bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] p-6 sm:p-8 transition-all">
+        
+        <!-- Header Section -->
+        <header class="text-center mb-8">
+            <h1 class="text-[26px] sm:text-[28px] font-medium text-slate-700 tracking-tight mb-3">
+                AI Exam Paper Generator
+            </h1>
+            <p class="text-[15px] leading-relaxed text-slate-500 px-1">
+                Upload your study notes or chapter as a PDF and get an instant AI-generated exam paper: MCQs, short questions, long questions, and answer key.
+            </p>
+        </header>
+
+        <!-- Custom Message / Notification Box -->
+        <div id="messageBox" class="hidden mb-5 p-3.5 rounded-lg text-sm font-medium border transition-all"></div>
+
+        <!-- Upload & Configuration Form -->
+        <form id="paperForm" class="space-y-5">
+            
+            <!-- File Upload Input Group -->
+            <div>
+                <label for="pdfInput" class="block text-sm font-semibold text-slate-700 mb-2">
+                    Study Material / Notes (PDF) <span class="text-coral">*</span>
+                </label>
+                
+                <!-- Styled File Input Box -->
+                <div id="dropZone" class="relative flex items-center w-full border border-slate-300 rounded-lg p-2.5 bg-white hover:border-slate-400 focus-within:border-coral focus-within:ring-1 focus-within:ring-coral transition-colors cursor-pointer">
+                    <input 
+                        type="file" 
+                        id="pdfInput" 
+                        accept="application/pdf" 
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                    />
+                    <span class="inline-flex items-center px-3 py-1.5 text-sm font-normal text-slate-800 bg-slate-100 border border-slate-300 rounded shadow-2xs shrink-0 select-none">
+                        Choose File
+                    </span>
+                    <span id="fileNameDisplay" class="ml-3 text-sm text-slate-500 truncate select-none">
+                        No file chosen
+                    </span>
+                </div>
+            </div>
+
+            <!-- Minimalist Optional Settings Toggle -->
+            <div>
+                <button 
+                    type="button" 
+                    id="toggleOptionsBtn" 
+                    class="text-xs font-medium text-slate-400 hover:text-slate-600 flex items-center gap-1.5 transition-colors focus:outline-none py-1"
+                >
+                    <svg id="toggleIcon" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    <span>Customize difficulty & paper pattern (optional)</span>
+                </button>
+                
+                <!-- Collapsible Clean Selectors -->
+                <div id="optionsContainer" class="hidden mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="difficultySelect" class="block text-xs font-medium text-slate-600 mb-1.5">
+                            Difficulty Level
+                        </label>
+                        <select 
+                            id="difficultySelect" 
+                            class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 text-slate-700 bg-white focus:outline-none focus:border-coral focus:ring-1 focus:ring-coral transition-colors"
+                        >
+                            <option value="Medium" selected>Medium (Balanced)</option>
+                            <option value="Easy">Easy (Conceptual)</option>
+                            <option value="Hard">Hard (Analytical)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="patternSelect" class="block text-xs font-medium text-slate-600 mb-1.5">
+                            Paper Pattern
+                        </label>
+                        <select 
+                            id="patternSelect" 
+                            class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 text-slate-700 bg-white focus:outline-none focus:border-coral focus:ring-1 focus:ring-coral transition-colors"
+                        >
+                            <option value="standard" selected>Standard (5 MCQ, 4 Short, 2 Long)</option>
+                            <option value="quiz">Quick Quiz (10 MCQ, 3 Short)</option>
+                            <option value="comprehensive">Full Exam (8 MCQ, 5 Short, 3 Long)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Coral Action Button -->
+            <button 
+                type="submit" 
+                id="generateBtn"
+                class="w-full bg-coral hover:bg-coral-hover active:scale-[0.99] text-white font-medium text-[15px] py-3.5 px-4 rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+            >
+                <span id="btnText">Generate Exam Paper</span>
+                <!-- Loading Spinner -->
+                <svg id="btnSpinner" class="hidden animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+            </button>
+        </form>
+    </main>
+
+    <!-- Generated Exam Paper Results Section -->
+    <section id="resultsSection" class="hidden w-full max-w-[780px] mt-8 space-y-4">
+        
+        <!-- Action Toolbar (Print, Copy, Toggle Answer Key) -->
+        <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] px-5 py-3.5">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span class="text-sm font-medium text-slate-700">Exam Paper Ready</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button 
+                    type="button" 
+                    id="toggleAnswerKeyBtn"
+                    class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition-colors cursor-pointer"
+                >
+                    Hide Answer Key
+                </button>
+                <button 
+                    type="button" 
+                    id="copyPaperBtn"
+                    class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                    <span id="copyBtnText">Copy Paper</span>
+                </button>
+                <button 
+                    type="button" 
+                    id="printPaperBtn"
+                    class="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-coral hover:bg-coral-hover rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    <span>Print / Save as PDF</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Printable Exam Sheet Container -->
+        <article id="examPaperContainer" class="bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] p-6 sm:p-10 text-slate-800">
+            
+            <!-- 1) Exam Paper Header -->
+            <header class="border-b-2 border-slate-800 pb-5 mb-7">
+                <div class="text-center mb-4">
+                    <p class="text-xs uppercase tracking-widest font-semibold text-slate-400 mb-1" id="paperDifficultyBadge">
+                        ASSESSMENT EXAMINATION
+                    </p>
+                    <h2 id="paperTitle" class="text-xl sm:text-2xl font-bold text-slate-900">
+                        Subject Examination Paper
+                    </h2>
+                    <p id="paperSubtitle" class="text-sm text-slate-500 mt-1"></p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-700 pt-3 border-t border-slate-200">
+                    <span id="paperTime">Time Allowed: 1 Hour</span>
+                    <span id="paperMarks">Maximum Marks: 50</span>
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-dashed border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row sm:justify-between gap-2">
+                    <span>Student Name: ___________________________</span>
+                    <span>Roll No / ID: _____________________</span>
+                </div>
+            </header>
+
+            <!-- 2) Section A: Multiple Choice Questions -->
+            <div id="sectionAContainer" class="mb-8">
+                <div class="flex items-baseline justify-between border-b border-slate-200 pb-1.5 mb-4">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                        Section A: Multiple Choice Questions (MCQs)
+                    </h3>
+                    <span id="sectionAMarks" class="text-xs font-semibold text-slate-500"></span>
+                </div>
+                <p class="text-xs text-slate-500 italic mb-4">Choose the most appropriate option for each question.</p>
+                <div id="mcqsList" class="space-y-5"></div>
+            </div>
+
+            <!-- 3) Section B: Short Answer Questions -->
+            <div id="sectionBContainer" class="mb-8">
+                <div class="flex items-baseline justify-between border-b border-slate-200 pb-1.5 mb-4">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                        Section B: Short Answer Questions
+                    </h3>
+                    <span id="sectionBMarks" class="text-xs font-semibold text-slate-500"></span>
+                </div>
+                <p class="text-xs text-slate-500 italic mb-4">Answer the following questions concisely in 2–4 sentences.</p>
+                <div id="shortQuestionsList" class="space-y-4"></div>
+            </div>
+
+            <!-- 4) Section C: Long / Descriptive Questions -->
+            <div id="sectionCContainer" class="mb-8">
+                <div class="flex items-baseline justify-between border-b border-slate-200 pb-1.5 mb-4">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                        Section C: Long / Descriptive Questions
+                    </h3>
+                    <span id="sectionCMarks" class="text-xs font-semibold text-slate-500"></span>
+                </div>
+                <p class="text-xs text-slate-500 italic mb-4">Provide detailed, well-structured explanations for the following.</p>
+                <div id="longQuestionsList" class="space-y-4"></div>
+            </div>
+
+            <!-- 5) Answer Key Section -->
+            <div id="answerKeyContainer" class="mt-10 pt-7 border-t-2 border-dashed border-slate-300 page-break-before">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-coral"></span>
+                        Answer Key & Marking Scheme
+                    </h3>
+                    <span class="text-xs font-medium text-slate-400">For Evaluator Use</span>
+                </div>
+
+                <!-- MCQ Answers Grid -->
+                <div class="mb-5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Section A — MCQ Answers</h4>
+                    <div id="mcqAnswersGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-xs"></div>
+                </div>
+
+                <!-- Short & Long Question Key Points -->
+                <div class="space-y-4">
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Section B — Short Answer Key Points</h4>
+                        <div id="shortAnswersList" class="space-y-2 text-xs sm:text-sm text-slate-600"></div>
+                    </div>
+                    <div id="longAnswersWrapper">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Section C — Long Answer Rubric</h4>
+                        <div id="longAnswersList" class="space-y-2 text-xs sm:text-sm text-slate-600"></div>
+                    </div>
+                </div>
+            </div>
+
+        </article>
+    </section>
+
+    <script>
+        // Configure PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // DOM Elements
+        const pdfInput = document.getElementById('pdfInput');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const dropZone = document.getElementById('dropZone');
+        const toggleOptionsBtn = document.getElementById('toggleOptionsBtn');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const toggleIcon = document.getElementById('toggleIcon');
+        const difficultySelect = document.getElementById('difficultySelect');
+        const patternSelect = document.getElementById('patternSelect');
+        const paperForm = document.getElementById('paperForm');
+        const generateBtn = document.getElementById('generateBtn');
+        const btnText = document.getElementById('btnText');
+        const btnSpinner = document.getElementById('btnSpinner');
+        const messageBox = document.getElementById('messageBox');
+        const resultsSection = document.getElementById('resultsSection');
+
+        // Toolbar Buttons
+        const toggleAnswerKeyBtn = document.getElementById('toggleAnswerKeyBtn');
+        const answerKeyContainer = document.getElementById('answerKeyContainer');
+        const copyPaperBtn = document.getElementById('copyPaperBtn');
+        const copyBtnText = document.getElementById('copyBtnText');
+        const printPaperBtn = document.getElementById('printPaperBtn');
+
+        // Store latest generated paper data for copying
+        let currentPaperData = null;
+
+        // Helper: Show notification message
+        function showMessage(text, type = 'error') {
+            messageBox.textContent = text;
+            messageBox.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+            } else {
+                messageBox.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+            }
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        // Toggle Optional Difficulty & Pattern Panel
+        toggleOptionsBtn.addEventListener('click', () => {
+            const isHidden = optionsContainer.classList.contains('hidden');
+            if (isHidden) {
+                optionsContainer.classList.remove('hidden');
+                toggleIcon.classList.add('rotate-45');
+            } else {
+                optionsContainer.classList.add('hidden');
+                toggleIcon.classList.remove('rotate-45');
+            }
+        });
+
+        // File Selection Handler
+        pdfInput.addEventListener('change', (e) => {
+            hideMessage();
+            const file = e.target.files[0];
+            if (file) {
+                if (file.type !== 'application/pdf') {
+                    showMessage('Please upload a valid PDF file.');
+                    pdfInput.value = '';
+                    fileNameDisplay.textContent = 'No file chosen';
+                    fileNameDisplay.classList.replace('text-slate-800', 'text-slate-500');
+                    return;
+                }
+                fileNameDisplay.textContent = file.name;
+                fileNameDisplay.classList.replace('text-slate-500', 'text-slate-800');
+            } else {
+                fileNameDisplay.textContent = 'No file chosen';
+                fileNameDisplay.classList.replace('text-slate-800', 'text-slate-500');
+            }
+        });
+
+        // Drag and Drop Styling
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-coral', 'bg-coral-light/30');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-coral', 'bg-coral-light/30');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                pdfInput.files = files;
+                pdfInput.dispatchEvent(new Event('change'));
+            }
+        });
+
+        // Extract Text from PDF via PDF.js
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+
+            // Limit to first 25 pages if PDF is huge so prompt stays focused and fast
+            const maxPages = Math.min(pdf.numPages, 25);
+            for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n';
+            }
+
+            return fullText.trim();
+        }
+
+        // Determine question counts from selected pattern
+        function getPatternConfig(patternKey) {
+            switch (patternKey) {
+                case 'quiz':
+                    return { mcqs: 10, shortQ: 3, longQ: 0, time: '45 Minutes' };
+                case 'comprehensive':
+                    return { mcqs: 8, shortQ: 5, longQ: 3, time: '2 Hours' };
+                case 'standard':
+                default:
+                    return { mcqs: 5, shortQ: 4, longQ: 2, time: '1 Hour 30 Minutes' };
+            }
+        }
+
+        // Call Gemini API with Structured JSON Schema & Exponential Backoff
+        async function generateExamPaperWithGemini(studyText, difficulty, patternConfig) {
+            const apiKey = ""; // Provided automatically by runtime environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `You are a senior academic professor and curriculum examiner. 
+Your task is to create a well-structured, rigorous, and clear examination paper strictly based on the provided study material text.
+Ensure all questions are directly answerable from the concepts in the provided text, appropriate for the requested difficulty level, and free of ambiguity.`;
+
+            const userQuery = `
+Generate an exam paper based on the following study notes.
+
+REQUIREMENTS:
+- Difficulty Level: ${difficulty}
+- Time Allowed: ${patternConfig.time}
+- Section A (MCQs): Exactly ${patternConfig.mcqs} multiple-choice questions (1 mark each), each with 4 distinct options (A, B, C, D).
+- Section B (Short Questions): Exactly ${patternConfig.shortQ} short answer questions (3 marks each).
+- Section C (Long Questions): Exactly ${patternConfig.longQ} detailed descriptive/analytical questions (5 or 8 marks each). ${patternConfig.longQ === 0 ? 'Return an empty array for longQuestions.' : ''}
+- Include a complete Answer Key with the correct option letter + brief reason for MCQs, and key marking points for Short and Long questions.
+- Match the language of the study notes (if notes are in English, write in English).
+
+STUDY MATERIAL TEXT:
+${studyText.slice(0, 28000)}
+`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            subjectTitle: { type: "STRING", description: "Inferred subject or chapter title from the notes" },
+                            topicSubtitle: { type: "STRING", description: "Brief subtitle covering key topics included in the exam" },
+                            timeAllowed: { type: "STRING", description: "Recommended exam duration" },
+                            totalMarks: { type: "INTEGER", description: "Exact sum of marks across all sections" },
+                            mcqs: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: { type: "STRING" },
+                                        options: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                A: { type: "STRING" },
+                                                B: { type: "STRING" },
+                                                C: { type: "STRING" },
+                                                D: { type: "STRING" }
+                                            },
+                                            required: ["A", "B", "C", "D"]
+                                        },
+                                        correctOption: { type: "STRING", description: "One of A, B, C, or D" },
+                                        explanation: { type: "STRING", description: "Brief 1-sentence reason why this option is correct" }
+                                    },
+                                    required: ["question", "options", "correctOption", "explanation"]
+                                }
+                            },
+                            shortQuestions: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: { type: "STRING" },
+                                        marks: { type: "INTEGER" },
+                                        sampleAnswer: { type: "STRING", description: "Concise model answer / key points expected" }
+                                    },
+                                    required: ["question", "marks", "sampleAnswer"]
+                                }
+                            },
+                            longQuestions: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: { type: "STRING" },
+                                        marks: { type: "INTEGER" },
+                                        rubricKeyPoints: { type: "STRING", description: "Detailed key points or outline expected in the answer" }
+                                    },
+                                    required: ["question", "marks", "rubricKeyPoints"]
+                                }
+                            }
+                        },
+                        required: ["subjectTitle", "topicSubtitle", "timeAllowed", "totalMarks", "mcqs", "shortQuestions", "longQuestions"]
+                    }
+                }
+            };
+
+            const delays = [1000, 2000, 4000, 8000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API Error (${response.status})`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonText) {
+                        throw new Error('Empty response received from AI.');
+                    }
+
+                    return JSON.parse(jsonText);
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+                }
+            }
+        }
+
+        // Escape HTML safely
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        // Render Generated Exam Paper into DOM
+        function renderExamPaper(data, difficulty) {
+            currentPaperData = data;
+
+            // Header Details
+            document.getElementById('paperDifficultyBadge').textContent = `${difficulty.toUpperCase()} LEVEL EXAMINATION`;
+            document.getElementById('paperTitle').textContent = data.subjectTitle || 'Subject Examination Paper';
+            document.getElementById('paperSubtitle').textContent = data.topicSubtitle || '';
+            document.getElementById('paperTime').textContent = `Time Allowed: ${data.timeAllowed || '1 Hour 30 Minutes'}`;
+
+            // Calculate exact marks to ensure consistency
+            const mcqMarks = (data.mcqs || []).length * 1;
+            const shortMarks = (data.shortQuestions || []).reduce((sum, q) => sum + (q.marks || 3), 0);
+            const longMarks = (data.longQuestions || []).reduce((sum, q) => sum + (q.marks || 5), 0);
+            const computedTotalMarks = mcqMarks + shortMarks + longMarks;
+
+            document.getElementById('paperMarks').textContent = `Maximum Marks: ${computedTotalMarks}`;
+
+            // Section A: MCQs
+            const mcqsList = document.getElementById('mcqsList');
+            mcqsList.innerHTML = '';
+            document.getElementById('sectionAMarks').textContent = `(${mcqMarks} Marks)`;
+
+            (data.mcqs || []).forEach((item, index) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = 'text-sm';
+                qDiv.innerHTML = `
+                    <p class="font-medium text-slate-800 mb-2">
+                        <span class="font-semibold mr-1">Q${index + 1}.</span> ${escapeHtml(item.question)}
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-5 text-slate-600">
+                        <div><span class="font-semibold text-slate-700">A)</span> ${escapeHtml(item.options?.A)}</div>
+                        <div><span class="font-semibold text-slate-700">B)</span> ${escapeHtml(item.options?.B)}</div>
+                        <div><span class="font-semibold text-slate-700">C)</span> ${escapeHtml(item.options?.C)}</div>
+                        <div><span class="font-semibold text-slate-700">D)</span> ${escapeHtml(item.options?.D)}</div>
+                    </div>
+                `;
+                mcqsList.appendChild(qDiv);
+            });
+
+            // Section B: Short Answer Questions
+            const shortQuestionsList = document.getElementById('shortQuestionsList');
+            shortQuestionsList.innerHTML = '';
+            document.getElementById('sectionBMarks').textContent = `(${shortMarks} Marks)`;
+
+            (data.shortQuestions || []).forEach((item, index) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = 'flex items-start justify-between gap-4 text-sm';
+                qDiv.innerHTML = `
+                    <p class="text-slate-800">
+                        <span class="font-semibold mr-1">Q${index + 1}.</span> ${escapeHtml(item.question)}
+                    </p>
+                    <span class="text-xs font-semibold text-slate-500 shrink-0">[${item.marks || 3} Marks]</span>
+                `;
+                shortQuestionsList.appendChild(qDiv);
+            });
+
+            // Section C: Long Questions
+            const sectionCContainer = document.getElementById('sectionCContainer');
+            const longQuestionsList = document.getElementById('longQuestionsList');
+            const longAnswersWrapper = document.getElementById('longAnswersWrapper');
+            longQuestionsList.innerHTML = '';
+
+            if (data.longQuestions && data.longQuestions.length > 0) {
+                sectionCContainer.classList.remove('hidden');
+                longAnswersWrapper.classList.remove('hidden');
+                document.getElementById('sectionCMarks').textContent = `(${longMarks} Marks)`;
+
+                data.longQuestions.forEach((item, index) => {
+                    const qDiv = document.createElement('div');
+                    qDiv.className = 'flex items-start justify-between gap-4 text-sm';
+                    qDiv.innerHTML = `
+                        <p class="text-slate-800">
+                            <span class="font-semibold mr-1">Q${index + 1}.</span> ${escapeHtml(item.question)}
+                        </p>
+                        <span class="text-xs font-semibold text-slate-500 shrink-0">[${item.marks || 5} Marks]</span>
+                    `;
+                    longQuestionsList.appendChild(qDiv);
+                });
+            } else {
+                sectionCContainer.classList.add('hidden');
+                longAnswersWrapper.classList.add('hidden');
+            }
+
+            // Answer Key: MCQs
+            const mcqAnswersGrid = document.getElementById('mcqAnswersGrid');
+            mcqAnswersGrid.innerHTML = '';
+            (data.mcqs || []).forEach((item, index) => {
+                const badge = document.createElement('div');
+                badge.className = 'bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between';
+                badge.title = item.explanation || '';
+                badge.innerHTML = `
+                    <span class="font-medium text-slate-600">Q${index + 1}:</span>
+                    <span class="font-bold text-coral">${escapeHtml(item.correctOption)}</span>
+                `;
+                mcqAnswersGrid.appendChild(badge);
+            });
+
+            // Answer Key: Short Questions
+            const shortAnswersList = document.getElementById('shortAnswersList');
+            shortAnswersList.innerHTML = '';
+            (data.shortQuestions || []).forEach((item, index) => {
+                const p = document.createElement('p');
+                p.innerHTML = `<span class="font-semibold text-slate-800">Q${index + 1}:</span> ${escapeHtml(item.sampleAnswer)}`;
+                shortAnswersList.appendChild(p);
+            });
+
+            // Answer Key: Long Questions
+            const longAnswersList = document.getElementById('longAnswersList');
+            longAnswersList.innerHTML = '';
+            (data.longQuestions || []).forEach((item, index) => {
+                const p = document.createElement('p');
+                p.innerHTML = `<span class="font-semibold text-slate-800">Q${index + 1}:</span> ${escapeHtml(item.rubricKeyPoints)}`;
+                longAnswersList.appendChild(p);
+            });
+
+            // Show Answer Key by default
+            answerKeyContainer.classList.remove('hidden');
+            toggleAnswerKeyBtn.textContent = 'Hide Answer Key';
+
+            // Reveal Results Section
+            resultsSection.classList.remove('hidden');
+            resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Toggle Answer Key Visibility
+        toggleAnswerKeyBtn.addEventListener('click', () => {
+            const isHidden = answerKeyContainer.classList.contains('hidden');
+            if (isHidden) {
+                answerKeyContainer.classList.remove('hidden');
+                toggleAnswerKeyBtn.textContent = 'Hide Answer Key';
+            } else {
+                answerKeyContainer.classList.add('hidden');
+                toggleAnswerKeyBtn.textContent = 'Show Answer Key';
+            }
+        });
+
+        // Print / Save as PDF Button
+        printPaperBtn.addEventListener('click', () => {
+            window.print();
+        });
+
+        // Copy Formatted Exam Paper to Clipboard
+        copyPaperBtn.addEventListener('click', () => {
+            if (!currentPaperData) return;
+
+            const d = currentPaperData;
+            let textOutput = `${d.subjectTitle.toUpperCase()}\n${d.topicSubtitle}\nTime Allowed: ${d.timeAllowed} | Maximum Marks: ${d.totalMarks}\n`;
+            textOutput += `========================================\n\n`;
+            textOutput += `SECTION A: MULTIPLE CHOICE QUESTIONS\n`;
+            (d.mcqs || []).forEach((q, i) => {
+                textOutput += `Q${i + 1}. ${q.question}\n   A) ${q.options.A}   B) ${q.options.B}   C) ${q.options.C}   D) ${q.options.D}\n\n`;
+            });
+
+            textOutput += `SECTION B: SHORT ANSWER QUESTIONS\n`;
+            (d.shortQuestions || []).forEach((q, i) => {
+                textOutput += `Q${i + 1}. ${q.question} [${q.marks} Marks]\n`;
+            });
+            textOutput += `\n`;
+
+            if (d.longQuestions && d.longQuestions.length > 0) {
+                textOutput += `SECTION C: LONG / DESCRIPTIVE QUESTIONS\n`;
+                d.longQuestions.forEach((q, i) => {
+                    textOutput += `Q${i + 1}. ${q.question} [${q.marks} Marks]\n`;
+                });
+                textOutput += `\n`;
+            }
+
+            textOutput += `========================================\nANSWER KEY\n`;
+            textOutput += `MCQs: ` + (d.mcqs || []).map((q, i) => `Q${i + 1}-${q.correctOption}`).join(', ') + `\n\n`;
+            textOutput += `Short Answers:\n` + (d.shortQuestions || []).map((q, i) => `Q${i + 1}: ${q.sampleAnswer}`).join('\n') + `\n`;
+
+            if (d.longQuestions && d.longQuestions.length > 0) {
+                textOutput += `\nLong Answers:\n` + d.longQuestions.map((q, i) => `Q${i + 1}: ${q.rubricKeyPoints}`).join('\n') + `\n`;
+            }
+
+            // Copy using textarea + execCommand for reliable iframe compatibility
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = textOutput;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextArea);
+
+            const originalText = copyBtnText.textContent;
+            copyBtnText.textContent = 'Copied!';
+            setTimeout(() => {
+                copyBtnText.textContent = originalText;
+            }, 2000);
+        });
+
+        // Handle Form Submission
+        paperForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideMessage();
+
+            const file = pdfInput.files[0];
+            if (!file) {
+                showMessage('Please choose a PDF study material file first.');
+                return;
+            }
+
+            // Set Loading State
+            generateBtn.disabled = true;
+            btnText.textContent = 'Generating exam paper...';
+            btnSpinner.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+
+            try {
+                // 1. Extract text from uploaded PDF
+                const extractedText = await extractTextFromPDF(file);
+
+                if (!extractedText || extractedText.length < 60) {
+                    throw new Error('Could not extract enough readable text from this PDF. Please ensure it is a text-based PDF rather than scanned images.');
+                }
+
+                // 2. Generate exam paper via Gemini AI
+                const difficulty = difficultySelect.value;
+                const patternConfig = getPatternConfig(patternSelect.value);
+                const examData = await generateExamPaperWithGemini(extractedText, difficulty, patternConfig);
+
+                // 3. Render Exam Paper
+                renderExamPaper(examData, difficulty);
+
+            } catch (error) {
+                console.error(error);
+                showMessage(error.message || 'Failed to generate exam paper. Please try again.');
+            } finally {
+                generateBtn.disabled = false;
+                btnText.textContent = 'Generate Exam Paper';
+                btnSpinner.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
